@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str
     POSTGRES_PORT: int
 
+    #Auth
+    SECRET_KEY: str 
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
+
     @property
     def database_url(self) -> URL:
         return URL.create(
