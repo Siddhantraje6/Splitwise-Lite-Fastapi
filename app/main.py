@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.core.config import settings 
-from app.core.database import engine 
-from app.health.router import router as health_router
+from app.core.database import engine
 
+from app.health.router import router as health_router
+from app.auth.router import router as auth_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,3 +23,4 @@ app = FastAPI(
 ) 
 
 app.include_router(health_router)
+app.include_router(auth_router)
