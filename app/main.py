@@ -7,6 +7,7 @@ from app.core.database import engine
 
 from app.health.router import router as health_router
 from app.auth.router import router as auth_router
+from app.users.router import router as users_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -24,3 +25,4 @@ app = FastAPI(
 
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(users_router)
