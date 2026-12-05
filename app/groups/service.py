@@ -35,7 +35,7 @@ async def create_group(
     await db.flush() # sends INSERT query, but no commit yet
     db.add(GroupMember(group_id=group.id, user_id=creator.id))
     await db.commit()
-    await db.refresh()
+    await db.refresh(group)
     return group
 
 
@@ -62,11 +62,11 @@ async def list_groups_for_user(
     stmt = (
         select(Group)
         .join(GroupMember, GroupMember.group_id == Group.id)
-        .where(GroupMember.group_id == user_id)
+        .where(GroupMember.user_id == user_id)
         .order_by(Group.created_at.desc(), Group.id.desc())
     )
     result = await db.execute(stmt)
-    return list(result.scalars().all)
+    return list(result.scalars().all())
 
 
 async def list_members(
@@ -110,8 +110,9 @@ async def remove_member(
 ) -> None:
     if target_user_id == group.created_by:
         raise CannotRemoveCreatorError
+    # non group owners can remove themselves from the group
     if acting_user_id != group.created_by and acting_user_id != target_user_id:
-        return NotAllowedError
+        raise NotAllowedError
     membership = await db.get(GroupMember, (group.id, target_user_id))
     if membership is None:
         raise NotMemeberError
