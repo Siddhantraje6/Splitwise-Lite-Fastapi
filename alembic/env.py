@@ -13,6 +13,7 @@ from app.core.database import Base
 # Import all model files
 from app.users import models as users_models
 from app.groups import models as groups_models
+from app.expenses import models as expenses_models
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
