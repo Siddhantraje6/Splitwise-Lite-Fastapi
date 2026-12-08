@@ -22,7 +22,7 @@ class ExpenseCreate(BaseModel):
     @field_validator("participant_ids")
     @classmethod
     def no_duplicate_participants(cls, value: list[int]):
-        if len(set(value)) == len(value):
+        if len(set(value)) != len(value):
             raise ValueError("participant_ids must not contain duplicates")
         return value 
     

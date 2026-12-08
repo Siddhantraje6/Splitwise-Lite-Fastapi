@@ -64,7 +64,7 @@ async def create_expense(
 
         splits=[
             ExpenseSplit(user_id = user_id, amount=share)
-            for user_id, share in shares.item()
+            for user_id, share in shares.items()
         ]
     )
     db.add(expense)
@@ -86,3 +86,22 @@ async def list_expenses(
     filters = [Expense.group_id == group_id]
     if paid_by is not None:
         filters.append(Expense.paid_by == paid_by)
+    if date_from is not None:
+        filters.append(Expense.expense_date >= date_from)
+    if date_to is not None:
+        filters.append(Expense.expense_date <= date_to)
+
+    total = (
+        await db.execute(select(func.count()).select_from(Expense).where(*filters))
+    ).scalar_one()
+
+    stmt = (
+        select(Expense)
+        .where(*filters)
+        .options(selectinload(Expense.splits))
+        .order_by(Expense.expense_date.desc(), Expense.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    items = list((await db.execute(stmt)).scalars().all())
+    return items, total 
