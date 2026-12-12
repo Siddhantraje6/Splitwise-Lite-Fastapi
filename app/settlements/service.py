@@ -41,6 +41,17 @@ def _ledger(group_id: int):
     return union_all(paid_for_expense, splits_owed, paid_for_splits, money_received_for_splits).subquery("ledger")
 
 
+async def get_member_net(db: AsyncSession, group_id: int, user_id: int) -> Decimal:
+    ledger = _ledger(group_id)
+    stmt = (
+        select(func.coalesce(func.sum(ledger.c.delta), 0))
+        .select_from(ledger)
+        .where(ledger.c.user_id == user_id)
+    )
+    value = (await db.execute(stmt)).scalar_one()
+    return Decimal(value).quantize(CENT)
+
+
 async def get_group_balances(db: AsyncSession, group_id: int) -> list[BalanceRead]:
     ledger = _ledger(group_id)
     net = func.coalesce(func.sum(ledger.c.delta), 0)

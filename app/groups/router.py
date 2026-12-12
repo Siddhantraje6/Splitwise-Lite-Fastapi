@@ -12,6 +12,7 @@ from app.groups.schemas import (
     MemberAdd,
     MemberRead
 )
+from app.settlements import service as settlements_service
 
 
 router = APIRouter(prefix="/groups", tags=["groups"])
@@ -81,8 +82,9 @@ async def remove_group_member(
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db)
 ):
+    net = await settlements_service.get_member_net(db, group.id, user_id)
     try:
-        await service.remove_member(db, group, user_id, current_user.id)
+        await service.remove_member(db, group, user_id, current_user.id, net)
     except service.CannotRemoveCreatorError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -97,5 +99,10 @@ async def remove_group_member(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="The user is not a member of this group"
+        )
+    except service.UnsettledBalanceError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This member has an unsettled balance; settle up before removing"
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

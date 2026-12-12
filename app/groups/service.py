@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +29,9 @@ class CannotRemoveCreatorError(Exception):
 class NotGroupMemberError(Exception):
     def __init__(self, user_ids: list[int]):
         self.user_ids = user_ids  
+
+class UnsettledBalanceError(Exception):
+    pass 
 
 
 async def ensure_all_members(
@@ -125,7 +130,8 @@ async def remove_member(
     db: AsyncSession,
     group: Group,
     target_user_id: int,
-    acting_user_id: int    
+    acting_user_id: int,
+    target_net: Decimal   
 ) -> None:
     if target_user_id == group.created_by:
         raise CannotRemoveCreatorError
@@ -135,6 +141,8 @@ async def remove_member(
     membership = await db.get(GroupMember, (group.id, target_user_id))
     if membership is None:
         raise NotMemeberError
+    if target_net != 0:
+        raise UnsettledBalanceError
     await db.delete(membership)
     await db.commit()
 
