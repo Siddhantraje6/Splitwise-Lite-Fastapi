@@ -7,27 +7,8 @@ from sqlalchemy.orm import selectinload
 from app.expenses.models import Expense, ExpenseSplit
 from app.expenses.schemas import ExpenseCreate
 from app.expenses.splitting import equal_split
-from app.groups.models import Group, GroupMember
-
-
-class NotGroupMemberError(Exception):
-    def __init__(self, user_ids: list[int]):
-        self.user_ids = user_ids  
-
-
-async def _ensure_all_members(
-    db: AsyncSession,
-    group_id: int,
-    user_ids: set[int]
-) -> None:
-    stmt = select(GroupMember.user_id).where(
-        GroupMember.group_id == group_id,
-        GroupMember.user_id.in_(user_ids)
-    )
-    found = set((await db.execute(stmt)).scalars().all())
-    missing = user_ids - found 
-    if missing:
-        raise NotGroupMemberError(sorted(missing))
+from app.groups.models import Group
+from app.groups.service import NotGroupMemberError, ensure_all_members
     
 
 async def get_expense(
@@ -49,7 +30,7 @@ async def create_expense(
     group: Group,
     data: ExpenseCreate 
 ) -> Expense:
-    await _ensure_all_members(
+    await ensure_all_members(
         db, group.id, set(data.participant_ids) | {data.paid_by}
     )
 

@@ -24,6 +24,25 @@ class NotAllowedError(Exception):
 class CannotRemoveCreatorError(Exception):
     pass 
 
+class NotGroupMemberError(Exception):
+    def __init__(self, user_ids: list[int]):
+        self.user_ids = user_ids  
+
+
+async def ensure_all_members(
+    db: AsyncSession,
+    group_id: int,
+    user_ids: set[int]
+) -> None:
+    stmt = select(GroupMember.user_id).where(
+        GroupMember.group_id == group_id,
+        GroupMember.user_id.in_(user_ids)
+    )
+    found = set((await db.execute(stmt)).scalars().all())
+    missing = user_ids - found 
+    if missing:
+        raise NotGroupMemberError(sorted(missing))
+    
 
 async def create_group(
     db: AsyncSession,

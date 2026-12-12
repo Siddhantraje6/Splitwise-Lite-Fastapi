@@ -5,8 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.expenses.models import Expense, ExpenseSplit
 from app.groups.models import GroupMember 
+from app.groups.service import ensure_all_members
 from app.settlements.models import Settlement 
-from app.settlements.schemas import BalanceRead
+from app.settlements.schemas import BalanceRead, SettlementCreate
 from app.users.models import User 
 
 CENT = Decimal("0.01")
@@ -63,3 +64,48 @@ async def get_group_balances(db: AsyncSession, group_id: int) -> list[BalanceRea
         )
         for r in rows
     ]
+
+
+async def create_settlement(
+    db: AsyncSession,
+    group_id: int,
+    data: SettlementCreate
+) -> Settlement:
+    await ensure_all_members(db, group_id, {data.from_user_id, data.to_user_id})
+
+    settlement = Settlement(
+        group_id=group_id,
+        from_user_id=data.from_user_id,
+        to_user_id=data.to_user_id,
+        amount=data.amount
+    )
+
+    db.add(settlement)
+    await db.commit()
+    await db.refresh(settlement) # loads created_at (db generated)
+    return settlement
+
+
+async def list_settlements(
+    db: AsyncSession,
+    group_id: int,
+    limit: int = 20,
+    offset: int = 0
+) -> list[Settlement]:
+    total = (
+        await db.execute(
+            select(func.count())
+            .select_from(Settlement)
+            .where(Settlement.group_id == group_id)
+        )
+    ).scalar_one()
+
+    stmt = (
+        select(Settlement)
+        .where(Settlement.group_id == group_id)
+        .order_by(Settlement.created_at.desc(), Settlement.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    items = list((await db.execute(stmt)).scalars().all())
+    return items, total
