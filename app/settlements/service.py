@@ -7,7 +7,8 @@ from app.expenses.models import Expense, ExpenseSplit
 from app.groups.models import GroupMember 
 from app.groups.service import ensure_all_members
 from app.settlements.models import Settlement 
-from app.settlements.schemas import BalanceRead, SettlementCreate
+from app.settlements.schemas import BalanceRead, SettlementCreate, TransferRead
+from app.settlements.simplify import simplify_debts
 from app.users.models import User 
 
 CENT = Decimal("0.01")
@@ -120,3 +121,20 @@ async def list_settlements(
     )
     items = list((await db.execute(stmt)).scalars().all())
     return items, total
+
+
+async def get_settlement_plan(db: AsyncSession, group_id: int) -> list[TransferRead]:
+    balances = await get_group_balances(db, group_id)
+    names = {b.user_id: b.name for b in balances}
+    nets = {b.user_id: b.net for b in balances}
+
+    return [
+        TransferRead(
+            from_user_id=t.from_user_id,
+            from_name=names[t.from_user_id],
+            to_user_id=t.to_user_id,
+            to_name=names[t.to_user_id],
+            amount=t.amount 
+        )
+        for t in simplify_debts(nets)
+    ]

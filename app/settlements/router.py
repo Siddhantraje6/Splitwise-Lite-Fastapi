@@ -11,7 +11,8 @@ from app.settlements.schemas import (
     BalanceRead, 
     SettlementCreate, 
     SettlementRead, 
-    SettlementList
+    SettlementList,
+    TransferRead
 )
 
 
@@ -54,3 +55,11 @@ async def list_settlments(
 ):
     items, total = await service.list_settlements(db, group.id, limit, offset)
     return SettlementList(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/balances/simplified", response_model=list[TransferRead])
+async def get_simplified_debts(
+    group: MemberGroup,
+    db: Annotated[AsyncSession, Depends(get_db)]
+):
+    return await service.get_settlement_plan(db, group.id)
