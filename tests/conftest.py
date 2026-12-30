@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx 
 import pytest 
 import pytest_asyncio 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool 
 
@@ -36,7 +37,7 @@ def migrated_test_database():
     env = {**os.environ, "POSTGRES_DB": TEST_DB_NAME}
     for command in (["downgrade", "base"], ["upgrade", "head"]):
         subprocess.run(
-            [sys.executable, "-m", "almebic", *command],
+            [sys.executable, "-m", "alembic", *command],
             cwd=ROOT,
             env=env,
             check=True 
@@ -49,6 +50,10 @@ async def db_connection():
     engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
     async with engine.connect() as connection:
         transaction = await connection.begin()
+        leaked = (
+            await connection.execute(text("SELECT count(*) FROM users"))
+        ).scalar_one()
+        assert leaked == 0, "Test DB not clean: a previous test leaked committed data"
         yield connection 
         await transaction.rollback()
     await engine.dispose()
